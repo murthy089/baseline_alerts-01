@@ -1,0 +1,47 @@
+name: Reusable Notification
+
+on:
+  workflow_call:
+    inputs:
+      repository:
+        required: true
+        type: string
+      run_id:
+        required: true
+        type: string
+      run_url:
+        required: true
+        type: string
+      conclusion:
+        required: true
+        type: string
+      actor:
+        required: false
+        type: string
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build payload
+        run: |
+          cat <<EOF > payload.json
+          {
+            "repository": "${{ inputs.repository }}",
+            "run_id": "${{ inputs.run_id }}",
+            "run_url": "${{ inputs.run_url }}",
+            "conclusion": "${{ inputs.conclusion }}",
+            "actor": "${{ inputs.actor }}"
+          }
+          EOF
+
+      - name: Send to Logic App
+        env:
+          LOGICAPP_URL: ${{ secrets.LOGICAPP_URL }}
+          LOGICAPP_TOKEN: ${{ secrets.LOGICAPP_TOKEN }}
+        run: |
+          curl -sS -X POST "$LOGICAPP_URL" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $LOGICAPP_TOKEN" \
+            --data-binary @payload.json \
+            --retry 3 --retry-delay 5
